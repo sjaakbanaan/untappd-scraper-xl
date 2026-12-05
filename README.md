@@ -12,7 +12,7 @@ You do **not** need to be a programmer. You will install one free program (Node.
 - **Node.js** is the program that runs that script. It includes `npm`, which downloads the extra libraries this project needs.
 - **JSON** is a text file format that other apps can import. After a successful run you will have something like `output/yourname_checkins.json`.
 
-A first full scrape can take a while (roughly 25 minutes per 1000 checkins). You can stop anytime with `Ctrl+C`; progress is saved and you can continue later.
+A full scrape writes your check-in history before fetching details. Enrichment time depends on how many beer, venue, brewery, and check-in details are missing from the cache. You can stop with `Ctrl+C` and resume a full scrape later.
 
 ---
 
@@ -205,9 +205,9 @@ npm run cookie -- --dry-run
 npm run scrape:full
 ```
 
-This walks your **entire** Untappd feed from newest to oldest, then fetches beer, venue, and brewery details. The result is `output/<username>_checkins.json`.
+This walks your **entire** Untappd feed from newest to oldest and writes `output/<username>_checkins.json`. It then fetches missing beer, venue, and brewery details and updates the same file.
 
-You can stop with `Ctrl+C`. Run the same command again to continue from where you left off.
+You can stop with `Ctrl+C`. Run the same command again to continue from the last completed feed page or reuse the completed feed and cached details if enrichment had started.
 
 When it finishes, look in the `output` folder next to the rest of the project files.
 
@@ -240,22 +240,30 @@ That starts at the top of your feed and **stops at the first checkin already in 
 # Optional: also scrape per-checkin flavor profiles (scrape and scrape:full only)
 npm run scrape -- --include-flavors
 npm run scrape:full -- --include-flavors
+
+# Write check-in JSON using the feed and any locally cached details
+npm run scrape:full -- --feed-only
+npm run scrape -- --feed-only
 ```
 
 ### Incremental mode (`npm run scrape`)
 
-Loads the existing output file, scrapes from the top, and stops at the first known checkin ID. On the very first run (no output file yet) it silently falls back to a full scrape.
+Loads the existing output file, scrapes from the top, and stops at the first known checkin ID. Detail requests cover only entities referenced by the newly found checkins. Use a full scrape to rebuild missing details across your history. On the very first run (no output file yet) it falls back to a full scrape.
 
 ### Full scrape (`npm run scrape:full`)
 
-Paginates the entire feed in batches, running phases 2–3 (and optionally 4) after every flush:
+The full scrape saves a checkpoint after each feed page and writes a dashboard-compatible JSON file when the feed is complete. It then runs each enrichment phase once over the entities missing from the local cache and writes the updated JSON.
 
-1. **Phase 1 — Checkin feed**: Paginates until the feed is exhausted.
+1. **Phase 1 — Checkin feed**: Paginates until the feed is exhausted and writes the first JSON file.
 2. **Phase 2 — Beer details**: Fetches each unique beer page not yet in `output/db/beers/`.
 3. **Phase 3 — Venue & brewery details**: Fetches venue/brewery pages not yet cached in `output/db/locations/` and `output/db/breweries/`.
 4. **Phase 4 — Flavor profiles** *(opt-in,* `--include-flavors`*)*: Fetches individual checkin pages for flavor tags; cached in `output/db/checkins/`.
 
 
+
+Use `--feed-only` for a full or incremental run when you want to skip detail requests. It includes details already present in the local cache. Run a full scrape later if you want to fetch missing details for the whole history. The flag is incompatible with `--include-flavors` and `--stats`.
+
+At the end of each run, the CLI reports elapsed time by phase, request counts (including geocoding when enabled), HTTP 429 responses, rate-limit retries and cooldown time, and enrichment cache hits and misses.
 
 ### Stats refresh (`npm run scrape:stats`)
 
