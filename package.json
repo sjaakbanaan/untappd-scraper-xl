@@ -11,7 +11,7 @@
     "scrape:stats": "node scrape.mjs --stats"
   },
   "dependencies": {
-    "cheerio": "^1.0.0",
-    "dotenv": "^16.4.7"
+    "dotenv": "^16.4.7",
+    "node-html-parser": "^9.1.0"
   }
 }
